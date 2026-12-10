@@ -22,7 +22,10 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 			const row_docname = $(e.target).closest(".grid-row").data("name");
 			const in_grid_form = $(e.target).closest(".form-in-grid").length;
 			const value_formatter_map = {
-				Date: (val) => (val ? frappe.datetime.user_to_str(val) : val),
+				// as typed: from the user's format (and time zone) to the system's
+				Date: (val) => frappe.ui.form.ControlDate.prototype.parse(val),
+				Datetime: (val) => frappe.ui.form.ControlDatetime.prototype.parse(val),
+				Time: (val) => frappe.ui.form.ControlTime.prototype.parse(val),
 				Int: (val) => cint(val),
 				Check: (val) => cint(val),
 				Float: (val) => flt(val),
