@@ -27,7 +27,26 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 				Check: (val) => cint(val),
 				Float: (val) => flt(val),
 				Currency: (val) => flt(val),
+				Link: (val, fieldname) =>
+					val && find_link(frappe.meta.get_docfield(doctype, fieldname).options, val),
 			};
+			const link_names = {};
+			// pasted text may be the title a Link column shows (show_title_field_in_link), not the name
+			const find_link = (link_doctype, val) =>
+				(link_names[`${link_doctype}\n${val}`] ??= frappe
+					.xcall("frappe.desk.search.search_link", {
+						doctype: link_doctype,
+						txt: val,
+						reference_doctype: doctype,
+					})
+					.then((rows) => {
+						const matches = rows.filter((r) =>
+							[r.value, r.label].some(
+								(v) => cstr(v).toLowerCase() === val.trim().toLowerCase()
+							)
+						);
+						return matches.length === 1 ? matches[0].value : val;
+					}));
 
 			let pasted_data = frappe.utils.get_clipboard_data(e);
 
@@ -92,15 +111,15 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 				const doc = this.frm.doc[table_field][row_idx - 1];
 				if (doc) {
 					let row_values = {};
-					row.forEach((value, data_index) => {
-						if (fieldnames[data_index]) {
-							row_values[fieldnames[data_index]] = value_formatter_map[
-								fieldtypes[data_index]
-							]
-								? value_formatter_map[fieldtypes[data_index]](value)
+					for (const [data_index, value] of row.entries()) {
+						const fieldname = fieldnames[data_index];
+						const formatter = value_formatter_map[fieldtypes[data_index]];
+						if (fieldname) {
+							row_values[fieldname] = formatter
+								? await formatter(value, fieldname)
 								: value;
 						}
-					});
+					}
 
 					await frappe.model.set_value(doctype, doc.name, row_values);
 
