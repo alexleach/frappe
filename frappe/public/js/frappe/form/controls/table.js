@@ -1,4 +1,5 @@
 import Grid from "../grid";
+import { to_field_value } from "../grid_values";
 
 frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control {
 	make() {
@@ -21,13 +22,6 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 			const doctype = grid.doctype;
 			const row_docname = $(e.target).closest(".grid-row").data("name");
 			const in_grid_form = $(e.target).closest(".form-in-grid").length;
-			const value_formatter_map = {
-				Date: (val) => (val ? frappe.datetime.user_to_str(val) : val),
-				Int: (val) => cint(val),
-				Check: (val) => cint(val),
-				Float: (val) => flt(val),
-				Currency: (val) => flt(val),
-			};
 
 			let pasted_data = frappe.utils.get_clipboard_data(e);
 
@@ -94,11 +88,10 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 					let row_values = {};
 					row.forEach((value, data_index) => {
 						if (fieldnames[data_index]) {
-							row_values[fieldnames[data_index]] = value_formatter_map[
-								fieldtypes[data_index]
-							]
-								? value_formatter_map[fieldtypes[data_index]](value)
-								: value;
+							row_values[fieldnames[data_index]] = to_field_value(
+								{ fieldtype: fieldtypes[data_index] },
+								value
+							);
 						}
 					});
 

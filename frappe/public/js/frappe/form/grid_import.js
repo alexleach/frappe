@@ -1,6 +1,8 @@
 // Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
 // MIT License. See license.txt
 
+import { TIME_FORMATS, to_field_value } from "./grid_values";
+
 const MAX_ROWS = 5000;
 const MAX_TEMPLATE_ROWS = 10000;
 const FILE_TYPES = [".csv", ".xlsx", ".xls"];
@@ -12,7 +14,6 @@ const IMPORT_TYPES = [INSERT, UPDATE, UPSERT];
 const DONT_IMPORT = "Don't Import";
 const BLANK_TEMPLATE = "blank_template";
 const FIVE_RECORDS = "5_records";
-const SECONDS_PATTERN = /^\d+$/;
 const NUMERIC_FIELDTYPES = ["Int", "Float", "Currency", "Percent"];
 const DISPLAY_FIELDTYPES = ["Check", "Date", "Datetime"];
 const PARSED_FIELDTYPES = ["Date", "Datetime", "Time", "Duration", ...NUMERIC_FIELDTYPES];
@@ -24,33 +25,7 @@ const TAB_UPLOAD = 0;
 const TAB_FIX = 1;
 const TAB_PREVIEW = 2;
 const UPLOAD_TAB_SHEET = 1;
-const SYSTEM_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
 const TEMPLATE_HEADER = /^(.*\S)\s*\((\w+)\)$/;
-const PHONE_ISD_PREFIX = /^(\+\d+)[\s-]+/;
-
-const VALUE_FORMATTERS = {
-	Date: (val) => {
-		if (!val) return val;
-		return SYSTEM_DATE_PATTERN.test(val) ? val.slice(0, 10) : frappe.datetime.user_to_str(val);
-	},
-	Datetime: (val) => {
-		if (!val) return val;
-		return moment(val, frappe.defaultDatetimeFormat, true).isValid()
-			? val
-			: frappe.datetime.user_to_str(val);
-	},
-	Time: (val) => to_system_time(val),
-	Int: (val) => cint(val),
-	Check: (val) => cint(frappe.utils.string_to_boolean(cstr(val))),
-	Float: (val) => flt(val),
-	Currency: (val) => flt(val),
-	Percent: (val) => flt(val),
-	Rating: (val) => flt(val),
-	Duration: (val) => to_seconds(val),
-	Phone: (val) => cstr(val).trim().replace(PHONE_ISD_PREFIX, "$1-"),
-};
-
-const TIME_FORMATS = () => [frappe.datetime.get_user_time_fmt(), frappe.defaultTimeFormat];
 
 export default class GridImport {
 	constructor(grid, permission = "write") {
@@ -1312,15 +1287,6 @@ export default class GridImport {
 	}
 }
 
-function to_seconds(value) {
-	const text = cstr(value).trim();
-	if (!text) return 0;
-	if (SECONDS_PATTERN.test(text)) return cint(text);
-
-	const part = (unit) => cint((text.match(new RegExp(`(\\d+)${unit}`)) || [])[1]);
-	return frappe.utils.duration_to_seconds(part("d"), part("h"), part("m"), part("s"));
-}
-
 function template_header(df) {
 	if (df.fieldname === ID_FIELDNAME) return __("ID");
 	return `${__(df.label || df.fieldname)} (${df.fieldname})`;
@@ -1351,11 +1317,6 @@ function has_changes(row, fields, target) {
 	return fields.some(
 		({ i, df }) => cstr(to_field_value(df, row[i])) !== cstr(target[df.fieldname])
 	);
-}
-
-function to_field_value(df, value) {
-	const format = VALUE_FORMATTERS[df.fieldtype];
-	return format ? format(value) : value;
 }
 
 function display_value(df, value) {
@@ -1395,12 +1356,6 @@ function seed_control(control, df, value, invalid) {
 	}
 
 	control.set_input(value);
-}
-
-function to_system_time(value) {
-	if (!value) return value;
-	const parsed = moment(value, TIME_FORMATS(), true);
-	return parsed.isValid() ? parsed.format(frappe.defaultTimeFormat) : value;
 }
 
 function is_rating(value) {
