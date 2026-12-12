@@ -12,8 +12,8 @@ const VALUE_FORMATTERS = {
 	},
 	Datetime: (val) => {
 		if (!val) return val;
-		return moment(val, frappe.defaultDatetimeFormat, true).isValid()
-			? val
+		return SYSTEM_DATE_PATTERN.test(val)
+			? moment.utc(val).format(frappe.defaultDatetimeFormat)
 			: frappe.datetime.user_to_str(val);
 	},
 	Time: (val) => to_system_time(val),
