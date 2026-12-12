@@ -31,22 +31,19 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 					val && find_link(frappe.meta.get_docfield(doctype, fieldname).options, val),
 			};
 			const link_names = {};
-			// pasted text may be the title a Link column shows (show_title_field_in_link), not the name
+			// pasted text may be the title a Link column shows, not the name
 			const find_link = (link_doctype, val) =>
-				(link_names[`${link_doctype}\n${val}`] ??= frappe
-					.xcall("frappe.desk.search.search_link", {
-						doctype: link_doctype,
-						txt: val,
-						reference_doctype: doctype,
+				(link_names[`${link_doctype}\n${val}`] ??= frappe.model
+					.with_doctype(link_doctype)
+					.then(() => {
+						const text = val.trim();
+						const title_field = frappe.get_meta(link_doctype).title_field || "name";
+						return frappe.db.get_list(link_doctype, {
+							or_filters: { name: text, [title_field]: text },
+							limit: 2,
+						});
 					})
-					.then((rows) => {
-						const matches = rows.filter((r) =>
-							[r.value, r.label].some(
-								(v) => cstr(v).toLowerCase() === val.trim().toLowerCase()
-							)
-						);
-						return matches.length === 1 ? matches[0].value : val;
-					})
+					.then((rows) => (rows.length === 1 ? rows[0].name : val))
 					.catch(() => val));
 
 			let pasted_data = frappe.utils.get_clipboard_data(e);
