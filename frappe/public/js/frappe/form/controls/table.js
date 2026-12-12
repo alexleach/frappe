@@ -16,6 +16,7 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 			this.frm.grids[this.frm.grids.length] = this;
 		}
 		this.$wrapper.on("paste", ":text", async (e) => {
+			const paste = (this.last_paste = {});
 			const table_field = this.df.fieldname;
 			const grid = this.grid;
 			const doctype = grid.doctype;
@@ -27,7 +28,24 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 				Check: (val) => cint(val),
 				Float: (val) => flt(val),
 				Currency: (val) => flt(val),
+				Link: (val, fieldname) =>
+					val && find_link(frappe.meta.get_docfield(doctype, fieldname).options, val),
 			};
+			const link_names = {};
+			// pasted text may be the title a Link column shows, not the name
+			const find_link = (link_doctype, val) =>
+				(link_names[`${link_doctype}\n${val}`] ??= frappe.model
+					.with_doctype(link_doctype)
+					.then(() => {
+						const text = val.trim();
+						const title_field = frappe.get_meta(link_doctype).title_field || "name";
+						return frappe.db.get_list(link_doctype, {
+							or_filters: { name: text, [title_field]: text },
+							limit: 2,
+						});
+					})
+					.then((rows) => (rows.length === 1 ? rows[0].name : val))
+					.catch(() => val));
 
 			let pasted_data = frappe.utils.get_clipboard_data(e);
 
@@ -92,16 +110,17 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 				const doc = this.frm.doc[table_field][row_idx - 1];
 				if (doc) {
 					let row_values = {};
-					row.forEach((value, data_index) => {
-						if (fieldnames[data_index]) {
-							row_values[fieldnames[data_index]] = value_formatter_map[
-								fieldtypes[data_index]
-							]
-								? value_formatter_map[fieldtypes[data_index]](value)
+					for (const [data_index, value] of row.entries()) {
+						const fieldname = fieldnames[data_index];
+						const formatter = value_formatter_map[fieldtypes[data_index]];
+						if (fieldname) {
+							row_values[fieldname] = formatter
+								? await formatter(value, fieldname)
 								: value;
 						}
-					});
+					}
 
+					if (this.last_paste !== paste) return;
 					await frappe.model.set_value(doctype, doc.name, row_values);
 
 					if (data_length >= 10) {
