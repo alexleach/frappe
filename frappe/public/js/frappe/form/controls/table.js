@@ -16,6 +16,7 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 			this.frm.grids[this.frm.grids.length] = this;
 		}
 		this.$wrapper.on("paste", ":text", async (e) => {
+			const paste = (this.last_paste = {});
 			const table_field = this.df.fieldname;
 			const grid = this.grid;
 			const doctype = grid.doctype;
@@ -119,6 +120,7 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 						}
 					}
 
+					if (this.last_paste !== paste) return;
 					await frappe.model.set_value(doctype, doc.name, row_values);
 
 					if (data_length >= 10) {
