@@ -46,7 +46,8 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 							)
 						);
 						return matches.length === 1 ? matches[0].value : val;
-					}));
+					})
+					.catch(() => val));
 
 			let pasted_data = frappe.utils.get_clipboard_data(e);
 
