@@ -1,5 +1,7 @@
 import Grid from "../grid";
 
+const SYSTEM_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
+
 frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control {
 	make() {
 		super.make();
@@ -22,9 +24,14 @@ frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control 
 			const row_docname = $(e.target).closest(".grid-row").data("name");
 			const in_grid_form = $(e.target).closest(".form-in-grid").length;
 			const value_formatter_map = {
-				// as typed: from the user's format (and time zone) to the system's
-				Date: (val) => frappe.ui.form.ControlDate.prototype.parse(val),
-				Datetime: (val) => frappe.ui.form.ControlDatetime.prototype.parse(val),
+				Date: (val) =>
+					SYSTEM_DATE_PATTERN.test(val)
+						? val.slice(0, 10)
+						: frappe.ui.form.ControlDate.prototype.parse(val),
+				Datetime: (val) =>
+					SYSTEM_DATE_PATTERN.test(val)
+						? val
+						: frappe.ui.form.ControlDatetime.prototype.parse(val),
 				Time: (val) => frappe.ui.form.ControlTime.prototype.parse(val),
 				Int: (val) => cint(val),
 				Check: (val) => cint(val),
